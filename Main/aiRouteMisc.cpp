@@ -483,6 +483,7 @@ bool GetRoundUpPlaces( NWorld::CUnitServer *pServer, const SUnitPosition &enemyP
 			 !( IsNear( *pFlank, points, 4.0f ) || IsNear( *pStop, points, 4.0f ) ||
 			    IsNear( *pAttack, points, 4.0f ) );
 	}
+	const bool bExpandSearch = bCheckFriends && !points.empty();
 	IPathNetwork *pNet  = pServer->GetWorld()->GetPathNetwork();
 	NRPG::IGame  *pGame = pServer->GetWorld()->GetGame();
 	// retail @0xa1320: observer = pServer; range/FOV hoisted once before the candidate loop
@@ -495,104 +496,139 @@ bool GetRoundUpPlaces( NWorld::CUnitServer *pServer, const SUnitPosition &enemyP
 		nBudget = 20;
 	if ( nBudgetMid > 25 )
 		nBudgetMid = 25;
-	// the ATTACK spot: a reachable place near the enemy (turned toward him) from which he is visible.
-	vector<SPathPlace> cand;
-	GetNearestPlaces( pServer, enemyPos.pos.p, nBudget, nPose, &cand, 0 );
-	// the binary re-probes GetWearingDBPK (identical result) for the check pose: STAND(2) for a PK, else CROUCH(1).
-	int nCheckPose = IsValid( pServer->GetWearingDBPK() ) ? 2 : 1;
-	bool bGot = false;
-	while ( !cand.empty() )
-	{
-		int i = (int)( random.Get( (unsigned)cand.size() ) );
-		SUnitPosition up = GetUnitPos( cand[i], pNet );
-		up.pos.p.SetDirection( (unsigned short)( (int)pNet->GetClosestDir( up.pos.p, enemyPos.pos.p ) & 7 ) );
-		if ( (int)up.pos.p.GetPose() == nCheckPose &&
-			 pGame->CheckPositionVisibility( up, enemyPos.pos, fRange, fFOV ) )   // retail 4-arg @0x298fa0
-		{
-			*pAttack = up.pos;
-			bGot = true;
-			break;
-		}
-		cand.erase( cand.begin() + i );
-	}
-	if ( !bGot )
-		return false;
+	// Corpse rejection expands the loops: at most 24 full path searches, including at most 6 per attack spot.
+	int nPathsLeft = 24;
 	NWorld::CUnit *pU = static_cast<NWorld::CUnit*>( pServer );       // pIgnore = self (both CUnit args)
 	vector<SPathPlace> targets;
-	targets.push_back( pAttack->p );
-	CPtr<CPath> path( NWorld::FindPath( pNet, pU, ownPos.pos.p, targets, pU, false, NAI::PF_DEFAULT, false,
-		false, true ) );
-	if ( !IsValid( path ) || path->points.empty() )
-		return false;
-	int nMid = (int)( (float)path->points.size() * 0.33333334f );
-	if ( nMid < 0 )
-		nMid = 0;
-	SPathPlace midPlace = path->points[nMid];
-	CVec3 n = d;
-	Normalize( &n );
-	CVec3 cpAtk = pAttack->GetCP();
-	CVec3 e;
-	e.u = cpAtk.u - cpOwn.u;
-	e.v = cpAtk.v - cpOwn.v;
-	e.q = cpAtk.q - cpOwn.q;
-	// v1.2 0x4a1e80..0x4a1f08: projection onto the normalized direction.
-	// Four pushed arguments shift ESP by 16; [esp+0x30] at the first FMUL
-	// is n.u, not cpOwn.u. The former "retail bug" was a stack-offset misread.
-	float fS = n.u * e.u + n.v * e.v + n.q * e.q;
-	CVec3 perp;
-	perp.u = e.u - n.u * fS;
-	perp.v = e.v - n.v * fS;
-	perp.q = e.q - n.q * fS;
-	// the FLANK spot: a reachable place off the path's 1/3 waypoint, on the attack side of the own->enemy axis.
-	cand.clear();
-	GetNearestPlaces( pServer, midPlace, nBudgetMid, nPose, &cand, 0 );
-	bGot = false;
-	while ( !cand.empty() )
+	// the ATTACK spot: a reachable place near the enemy (turned toward him) from which he is visible.
+	vector<SPathPlace> attackCandidates;
+	GetNearestPlaces( pServer, enemyPos.pos.p, nBudget, nPose, &attackCandidates, 0 );
+	// the binary re-probes GetWearingDBPK (identical result) for the check pose: STAND(2) for a PK, else CROUCH(1).
+	int nCheckPose = IsValid( pServer->GetWearingDBPK() ) ? 2 : 1;
+	while ( !attackCandidates.empty() )
 	{
-		int i = (int)( random.Get( (unsigned)cand.size() ) );
-		SUnitPosition up = GetUnitPos( cand[i], pNet );
-		CVec3 cp = up.pos.GetCP();
-		if ( perp.u * ( cp.u - cpOwn.u ) + perp.v * ( cp.v - cpOwn.v ) + perp.q * ( cp.q - cpOwn.q ) > 0.0f )
+		int i = (int)( random.Get( (unsigned)attackCandidates.size() ) );
+		SUnitPosition up = GetUnitPos( attackCandidates[i], pNet );
+		attackCandidates.erase( attackCandidates.begin() + i );
+		up.pos.p.SetDirection( (unsigned short)( (int)pNet->GetClosestDir( up.pos.p, enemyPos.pos.p ) & 7 ) );
+		if ( (int)up.pos.p.GetPose() != nCheckPose ||
+			 !pGame->CheckPositionVisibility( up, enemyPos.pos, fRange, fFOV ) )   // retail 4-arg @0x298fa0
+			continue;
+		SPosition candidateAttack = up.pos;
+		if ( bCheckFriends && IsNear( candidateAttack, points, 4.0f ) )
+			continue;
+		int nAttackPathsLeft = 6;
+		if ( bExpandSearch )
 		{
-			*pFlank = up.pos;
-			bGot = true;
-			break;
+			if ( nPathsLeft == 0 )
+				return false;
+			--nPathsLeft;
+			--nAttackPathsLeft;
 		}
-		cand.erase( cand.begin() + i );
-	}
-	if ( !bGot )
-		return false;
-	// the STOP spot: the first ladder/door transition (CM_INACTIVE) of the own->flank path, else the flank.
-	targets.clear();
-	targets.push_back( pFlank->p );
-	path = CPtr<CPath>( NWorld::FindPath( pNet, pU, ownPos.pos.p, targets, pU, false, NAI::PF_DEFAULT, false,
-		false, true ) );
-	if ( !IsValid( path ) || path->points.empty() )
-		return false;
-	*pStop = *pFlank;
-	for ( int i = 0; i < (int)path->points.size(); ++i )
-	{
-		if ( (int)path->points[i].GetPose() == 3 )                   // CM_INACTIVE -- a transition waypoint
-		{
-			*pStop = GetPos( path->points[i], pNet );
-			break;
-		}
-	}
-	if ( bCheckFriends )
-	{
-		if ( IsNear( pNet, *path, points, 4.0f ) )                   // own->flank path passes a downed ally
-			return false;
-		SPathPlace lastPlace = path->points.back();
 		targets.clear();
-		targets.push_back( pAttack->p );
-		path = CPtr<CPath>( NWorld::FindPath( pNet, pU, lastPlace, targets, pU, false, NAI::PF_DEFAULT, false,
+		targets.push_back( candidateAttack.p );
+		CPtr<CPath> pathToAttack( NWorld::FindPath( pNet, pU, ownPos.pos.p, targets, pU, false, NAI::PF_DEFAULT, false,
 			false, true ) );
-		if ( !IsValid( path ) || path->points.empty() )
+		if ( !IsValid( pathToAttack ) || pathToAttack->points.empty() )
+		{
+			if ( bExpandSearch )
+				continue;
 			return false;
-		if ( IsNear( pNet, *path, points, 4.0f ) )                   // flank->attack path passes a downed ally
+		}
+		int nMid = (int)( (float)pathToAttack->points.size() * 0.33333334f );
+		if ( nMid < 0 )
+			nMid = 0;
+		SPathPlace midPlace = pathToAttack->points[nMid];
+		CVec3 n = d;
+		Normalize( &n );
+		CVec3 cpAtk = candidateAttack.GetCP();
+		CVec3 e;
+		e.u = cpAtk.u - cpOwn.u;
+		e.v = cpAtk.v - cpOwn.v;
+		e.q = cpAtk.q - cpOwn.q;
+		// v1.2 0x4a1e80..0x4a1f08: projection onto the normalized direction.
+		// Four pushed arguments shift ESP by 16; [esp+0x30] at the first FMUL
+		// is n.u, not cpOwn.u. The former "retail bug" was a stack-offset misread.
+		float fS = n.u * e.u + n.v * e.v + n.q * e.q;
+		CVec3 perp;
+		perp.u = e.u - n.u * fS;
+		perp.v = e.v - n.v * fS;
+		perp.q = e.q - n.q * fS;
+		// the FLANK spot: a reachable place off the path's 1/3 waypoint, on the attack side of the own->enemy axis.
+		vector<SPathPlace> flankCandidates;
+		GetNearestPlaces( pServer, midPlace, nBudgetMid, nPose, &flankCandidates, 0 );
+		while ( !flankCandidates.empty() )
+		{
+			int j = (int)( random.Get( (unsigned)flankCandidates.size() ) );
+			SUnitPosition flankPos = GetUnitPos( flankCandidates[j], pNet );
+			flankCandidates.erase( flankCandidates.begin() + j );
+			CVec3 cp = flankPos.pos.GetCP();
+			if ( perp.u * ( cp.u - cpOwn.u ) + perp.v * ( cp.v - cpOwn.v ) + perp.q * ( cp.q - cpOwn.q ) <= 0.0f )
+				continue;
+			SPosition candidateFlank = flankPos.pos;
+			if ( bCheckFriends && IsNear( candidateFlank, points, 4.0f ) )
+				continue;
+			if ( bExpandSearch )
+			{
+				if ( nPathsLeft == 0 )
+					return false;
+				if ( nAttackPathsLeft == 0 )
+					break;
+				--nPathsLeft;
+				--nAttackPathsLeft;
+			}
+			// the STOP spot: the first ladder/door transition (CM_INACTIVE) of the own->flank path, else the flank.
+			targets.clear();
+			targets.push_back( candidateFlank.p );
+			CPtr<CPath> path( NWorld::FindPath( pNet, pU, ownPos.pos.p, targets, pU, false, NAI::PF_DEFAULT, false,
+				false, true ) );
+			if ( !IsValid( path ) || path->points.empty() )
+			{
+				if ( bExpandSearch )
+					continue;
+				return false;
+			}
+			SPosition candidateStop = candidateFlank;
+			for ( int k = 0; k < (int)path->points.size(); ++k )
+			{
+				if ( (int)path->points[k].GetPose() == 3 )               // CM_INACTIVE -- a transition waypoint
+				{
+					candidateStop = GetPos( path->points[k], pNet );
+					break;
+				}
+			}
+			if ( bCheckFriends )
+			{
+				if ( IsNear( pNet, *path, points, 4.0f ) )               // own->flank path passes a downed ally
+					continue;
+				if ( bExpandSearch )
+				{
+					if ( nPathsLeft == 0 )
+						return false;
+					if ( nAttackPathsLeft == 0 )
+						break;
+					--nPathsLeft;
+					--nAttackPathsLeft;
+				}
+				SPathPlace lastPlace = path->points.back();
+				targets.clear();
+				targets.push_back( candidateAttack.p );
+				path = CPtr<CPath>( NWorld::FindPath( pNet, pU, lastPlace, targets, pU, false, NAI::PF_DEFAULT, false,
+					false, true ) );
+				if ( !IsValid( path ) || path->points.empty() )
+					continue;
+				if ( IsNear( pNet, *path, points, 4.0f ) )               // flank->attack path passes a downed ally
+					continue;
+			}
+			*pStop = candidateStop;
+			*pFlank = candidateFlank;
+			*pAttack = candidateAttack;
+			return true;
+		}
+		if ( !bExpandSearch )
 			return false;
 	}
-	return true;
+	return false;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // NAI::RouteAddRoundUp @0xa2720 -- see aiRouteMisc.h. Reuses the CTaskCommand family (CreateRC* factories ->
@@ -613,7 +649,13 @@ void RouteAddRoundUp( NWorld::CUnitServer *pServer, NWorld::CUnitServer *pEnemy,
 	stop.p   = SPathPlace( (int)0xfdffffff );                        // the invalid sentinel (nData is private)
 	flank.p  = SPathPlace( (int)0xfdffffff );
 	attack.p = SPathPlace( (int)0xfdffffff );
-	if ( GetRoundUpPlaces( pServer, enemyPos, &stop, &flank, &attack, bAvoid ) )
+	bool bGotPlan = GetRoundUpPlaces( pServer, enemyPos, &stop, &flank, &attack, bAvoid );
+	if ( !bGotPlan && bAvoid )
+	{
+		// Only ignore fallen allies after the bounded corpse-avoiding candidate search fails.
+		bGotPlan = GetRoundUpPlaces( pServer, enemyPos, &stop, &flank, &attack, false );
+	}
+	if ( bGotPlan )
 	{
 		// pose floors: a PK unit moves at WALK; both clamp DOWN to the requested nPose. (GetWearingDBPK is the
 		// real +0x34 callee, probed twice as in the binary.)

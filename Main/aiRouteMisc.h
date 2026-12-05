@@ -125,8 +125,10 @@ bool GetRestoreAPPoint( NWorld::CUnitServer *pServer, NWorld::CUnitServer *pEnem
 //   *pStop   = the first CM_INACTIVE waypoint of the own->flank path (a ladder/door transition) else *pFlank.
 // Short range (dist < 8) returns flank=stop=own / attack=enemy, unless a downed ally is too near.
 // With bCheckFriends it gathers the centre
-// of every DOWNED ally (diplomacy DS_ALLY, NOT still combat-capable) near the own/enemy midpoint and fails
-// the plan when the flank or flank->attack path passes within 4m of one.
+// of every DOWNED ally (diplomacy DS_ALLY, NOT still combat-capable) near the own/enemy midpoint and rejects
+// candidates whose own->flank or flank->attack path passes within 4m of one. Rejection advances to another
+// flank and then another attack candidate; at most 24 full path searches are made, including at most 6 per
+// attack spot, before reporting failure.
 //
 // KEY ANSWER-KEY CORRECTION (resolved from the raw CUnitServer vtable, session-18/19 discipline): the decode
 // hook `pfnGetAttackObject` (// vtbl+0x34) is a SEMANTIC MISLABEL. Primary CUnitServer vtable slot +0x34 is
@@ -151,7 +153,8 @@ bool GetRoundUpPlaces( NWorld::CUnitServer *pServer, const SUnitPosition &enemyP
 // plan failure) it tails Wait(2 + draw&1), RouteAddLookAround(false,6), ChangePose(WALK). Reuses the existing
 // CTaskCommand family; the retail ChangeWishPose/ChangePose split is matched (the nWish step is
 // CTaskCommandChangeWishPose, retail CreateRCChangeWishPose @0xa2720; the settle steps are ChangePose).
-// bAvoidFriends = bCheck && GetGlobalGame()->pDifficulty->bAICheckCorpses.
+// bAvoidFriends = bCheck && GetGlobalGame()->pDifficulty->bAICheckCorpses. The bounded safe candidate
+// search runs first; only if it finds no approach is planning retried once without corpse avoidance.
 void RouteAddRoundUp( NWorld::CUnitServer *pServer, NWorld::CUnitServer *pEnemy, const SUnitPosition &enemyPos,
 	EPose nPose, vector< CPtr<CTaskCommand> > &cmds, bool bCheck );
 ////////////////////////////////////////////////////////////////////////////////////////////////////
