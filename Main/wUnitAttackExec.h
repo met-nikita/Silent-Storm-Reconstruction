@@ -53,6 +53,8 @@ bool CanMeleeAttack( CUnitServer *pUS, const NAI::SUnitPosition &from, const CVe
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 // Retail reload wire: ReloadWeapon -> LoadWeapon -> CommandExecute.
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+void PlaceUnloadedClip( CUnitServer *pUS, NRPG::IInventoryItem *pItem );
+
 class CExecLoadWeapon: public CCommandExecute
 {
 	OBJECT_BASIC_METHODS(CExecLoadWeapon);

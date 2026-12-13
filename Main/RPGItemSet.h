@@ -219,7 +219,7 @@ public:
 	bool CanReload( IInventoryInfo *pInventory ) const;
 	bool Load( IClipItem *pClip );
 	bool Reload( IInventory *pInventory );
-	bool Unload( IInventory *pInventory );
+	bool Unload( IInventory *pInventory, vector<CObj<IInventoryItem> > *pOverflow );
 	void Damage() { bWorking = false; }
 	// retail @0x2a0b90 (luaItemUnload @0x2e76a0): split ALL rounds out of the inner clip into a
 	// temporary that dies on scope exit -- the emptied clip STAYS installed. pInnerClip must never

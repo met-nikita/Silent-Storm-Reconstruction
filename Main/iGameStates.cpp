@@ -1836,6 +1836,15 @@ bool CStateUnloadItem::Initialize( IMission *pMission )
 	return true;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+void CStateUnloadItem::Step()
+{
+	// Temporary states bypass normal hover updates. Yield to CStateDragItem
+	// once the world command puts an unplaced clip in the player's hand.
+	NWorld::SItem item;
+	if ( GetMission()->GetActivePlayer()->GetPlayer()->GetInHandItem( &item ) )
+		GetMission()->ResetState();
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CStateUnloadItem::ProcessEvent( const NInput::SEvent &sEvent )
 {
 	if ( bindCancel.ProcessEvent( sEvent ) )

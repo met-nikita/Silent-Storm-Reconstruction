@@ -110,8 +110,9 @@ public:
 	virtual void ReleaseMotionless() = 0;
 	virtual bool CanMove() const = 0;
 	virtual void Reload() = 0;
-	virtual bool LoadWeapon( IWeaponItemInfo *pWeapon, IClipItem *pClip ) = 0;
-	virtual bool UnloadWeapon( IWeaponItemInfo *pWeapon ) = 0;
+	// The executor must place any ejected clips that did not fit in the backpack.
+	virtual bool LoadWeapon( IWeaponItemInfo *pWeapon, IClipItem *pClip, vector<CObj<IInventoryItem> > *pOverflow ) = 0;
+	virtual bool UnloadWeapon( IWeaponItemInfo *pWeapon, vector<CObj<IInventoryItem> > *pOverflow ) = 0;
 	// (Jan03 StartAttack/NextBullet/GetNBullets are GONE in retail -- the bullet index is a
 	// parameter threaded through the to-hit chain; the shoot exec owns the burst cursor.)
 	virtual void AddLastCritical( NDb::ECritical eCA ) = 0; // for Criticals

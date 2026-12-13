@@ -427,6 +427,7 @@ public:
 	CStateUnloadItem();
 
 	bool Initialize( IMission *pMission );
+	void Step() override;
 	bool ProcessEvent( const NInput::SEvent &sEvent );
 
 	bool OnLButtonUp( int nX, int nY );

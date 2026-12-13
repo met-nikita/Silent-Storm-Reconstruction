@@ -563,10 +563,12 @@ void CExecLoadWeapon::Run()
 bool CExecLoadWeapon::LoadClip()
 {
 	CDynamicCast<NRPG::IClipItem> pClipItem( sClip.pItem );
-	if ( !IsValid( pClipItem ) || !IsValid( pWeapon ) || !IsValid( pWeapon->GetInnerClip() ) ||
-		!pUS->GetUnitRPG()->LoadWeapon( pWeapon, pClipItem ) )
+	if ( !IsValid( pClipItem ) || !IsValid( pWeapon ) || !IsValid( pWeapon->GetInnerClip() ) )
 		return false;
-	if ( pClipItem->GetIncQuantity() == 0 )
+	vector<CObj<NRPG::IInventoryItem> > overflow;
+	bool bLoaded = pUS->GetUnitRPG()->LoadWeapon( pWeapon, pClipItem, &overflow );
+	bool bConsumed = bLoaded && pClipItem->GetIncQuantity() == 0;
+	if ( bConsumed )
 	{
 		NRPG::IInventory *pInventory = pUS->GetUnitRPG()->GetInventory();
 		switch( sClip.eType )
@@ -591,7 +593,15 @@ bool CExecLoadWeapon::LoadClip()
 			break;
 		}
 	}
-	return true;
+	// Consuming the incoming clip may have freed backpack space or the cursor.
+	for ( const auto &pItem : overflow )
+	{
+		if ( bConsumed && sClip.eType == SItem::BACKPACK &&
+			pUS->GetUnitRPG()->GetInventory()->Place( CTPoint<int>( -1, -1 ), pItem ) )
+			continue;
+		PlaceUnloadedClip( pUS, pItem );
+	}
+	return bLoaded;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CExecLoadWeapon::TimeLabelReached()
@@ -637,7 +647,10 @@ public:
 	virtual void Run()
 	{
 		ASSERT( pWeapon );
-		pUS->GetUnitRPG()->UnloadWeapon( pWeapon );
+		vector<CObj<NRPG::IInventoryItem> > overflow;
+		pUS->GetUnitRPG()->UnloadWeapon( pWeapon, &overflow );
+		for ( const auto &pItem : overflow )
+			PlaceUnloadedClip( pUS, pItem );
 		Finished();
 	}
 };

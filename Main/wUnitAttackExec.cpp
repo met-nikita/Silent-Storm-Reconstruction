@@ -775,6 +775,24 @@ static void LaunchItem( CUnitServer *pUS, NRPG::IInventoryItem *pItem )
 	//pUS->GetWorld()->AddFrozenItem( pUS->GetPosition().GetCP() + shift, QNULL, pItem );
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+void PlaceUnloadedClip( CUnitServer *pUS, NRPG::IInventoryItem *pItem )
+{
+	CPlayer *pPlayer = pUS->GetTBSPlayer();
+	SItem hand;
+	if ( IsValid( pPlayer ) && pUS->CanFight() && !NAI::IsAIPlayer( pPlayer ) && !pPlayer->GetInHandItem( &hand ) )
+	{
+		// Treat this as a backpack drag so swapping it into the pack costs no AP.
+		SItem clip( pUS, SItem::BACKPACK, CTPoint<int>( -1, -1 ), pItem );
+		clip.nSlot = 0;
+		pUS->SetHandItem( clip );
+		if ( pPlayer->GetInHandItem( &hand ) && hand.pItem == pItem )
+			return;
+		// The player only scans units in its roster. Never leave a hidden hand item.
+		pUS->SetHandItem( SItem( pUS, SItem::VACUUM ) );
+	}
+	LaunchItem( pUS, pItem );
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
 static void AddItemToUnit( CUnitServer *pUS, NDb::CRPGItem *_pItem )
 {
 	if ( !IsValid(_pItem) )
