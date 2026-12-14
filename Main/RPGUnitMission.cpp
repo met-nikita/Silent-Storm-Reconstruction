@@ -759,7 +759,7 @@ int CUnitMission::GetActionAP( NAI::EPose curPose, EAction action, IInventoryIte
 		case AC_BURST:
 			return pRPGUnit->GetWeaponBurstAP();
 		case AC_RELOAD:
-			return pRPGUnit->GetWeaponReloadActionAP();
+			return pRPGUnit->GetWeaponReloadActionAP( pItem ? CDynamicCast<CWeaponItem>( pItem ).GetPtr() : 0 );
 		case AC_OPEN_CLOSE:
 			return GetBaseActionAP( 20 );
 		case AC_APPROACH_CANNON:

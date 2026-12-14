@@ -1133,9 +1133,9 @@ C3DSound* CDumbUnitServer::CreateFlash( bool bLeft, bool bFirstBullet )
 	return pWorld->MakeAISound( sound, this, pSound );
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-int CDumbUnitServer::GetActionAP( NRPG::EAction action ) const
+int CDumbUnitServer::GetActionAP( NRPG::EAction action, NRPG::IInventoryItem *pItem ) const
 {
-	return pRPG->GetActionAP( GetUnitPosition().GetPose(), action ); 
+	return pRPG->GetActionAP( GetUnitPosition().GetPose(), action, pItem );
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 int CDumbUnitServer::GetAP() const
@@ -1164,9 +1164,9 @@ void CDumbUnitServer::SpendAP( int nAP )
 	return nRet;*/
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-void CDumbUnitServer::DoAction( NRPG::EAction action )
+void CDumbUnitServer::DoAction( NRPG::EAction action, NRPG::IInventoryItem *pItem )
 {
-	SpendAP( GetActionAP( action ) );
+	SpendAP( GetActionAP( action, pItem ) );
 	pRPG->RegisterAction( action );
 	// retail @0x34edb0: only a RUNNING move counts toward nMoveInLastTurn (the shooting move-penalty);
 	// side-step costs 2, diagonal 1. Walk/crouch/crawl moves no longer inflate it.

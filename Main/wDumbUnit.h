@@ -30,6 +30,7 @@ namespace NRPG
 	enum EAction;
 	//enum ECriticalAction;
 	class IUnitMission;
+	class IInventoryItem;
 	class IInventoryInfo;   // NWorld::IsActiveItemToShow arg
 }
 struct SStepSound;
@@ -184,11 +185,11 @@ public:
 	void LockNextPlace( const NAI::SUnitPosition &dst );
 	ECanMoveRes CanDoGameMove( const NAI::SUnitPosition &dst );  // @0x34f100 retail widened bool->ECanMoveRes
 	ECanMoveRes CheckPassable( const NAI::SUnitPosition &dst );  // @0x34efd0 retail widened bool->ECanMoveRes
-	int GetActionAP( NRPG::EAction action ) const;
+	int GetActionAP( NRPG::EAction action, NRPG::IInventoryItem *pItem = 0 ) const;
 	int GetAP() const;
 	bool CanSpendAP( int nAP ) const;
 	void SpendAP( int nAP );
-	void DoAction( NRPG::EAction action ); // register action & spends AP
+	void DoAction( NRPG::EAction action, NRPG::IInventoryItem *pItem = 0 ); // register action & spends AP
 	void GetBonePos( CVec3 *pRes, CQuat *pQuat, const char *pszBoneName );
 	bool TearOffItem( SResItem *pRes, NDb::ESlot slot, CObj<NRPG::IInventoryItem> *pNextSameItem = 0 );
 	void AnimateActivation();

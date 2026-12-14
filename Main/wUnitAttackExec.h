@@ -84,9 +84,6 @@ class CExecReload: public CExecLoadWeapon
 public:
 	ZEND int operator&( CStructureSaver &f );
 	CExecReload( CUnitServer *_pUS = 0, int _nSlot = -1 );
-	int GetStartAP() const;
-	int GetActionAP( int nAlreadyReservedAP = 0 ) const;
-	void Run();
 	bool TimeLabelReached();
 	EUnitCommandResult CanDoIt();
 	EUnitCommandResult CanDoIt( const NAI::SUnitPosition &from ) { return CanDoIt(); }

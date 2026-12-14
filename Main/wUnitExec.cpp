@@ -82,37 +82,13 @@ int CExecReload::operator&( CStructureSaver &f )
 	return 0;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-int CExecReload::GetStartAP() const
-{ return pUS->GetActionAP( NRPG::AC_RELOAD ); }
-////////////////////////////////////////////////////////////////////////////////////////////////////
-int CExecReload::GetActionAP( int nAlreadyReservedAP ) const
-{ return pUS->GetActionAP( NRPG::AC_RELOAD ); }
-////////////////////////////////////////////////////////////////////////////////////////////////////
-void CExecReload::Run()
-{
-	/*
-	// TEST{ for testing purposes only - do not remove
-	for ( int i = 0; i < 16; ++i )
-	{
-		pUS->GetWorld()->AddDebris( NDb::GetModel( nTestModelIDs[nTestModel] ), pUS->GetWorld()->GetAIMap(),
-			pUS->GetPosition().GetCP() + CVec3(0,0,1), QNULL, CVec3(1,0,20), pUS->GetWorld()->GetTime(), false, 0, 0, -2 );
-		nTestModel = (nTestModel + 1) % N_TEST_MODELS;
-	}
-	// TEST}
-	return;
-	*/
-	pUS->DoAction( NRPG::AC_RELOAD );
-	pUS->animator.Reload( pUS->GetPosition() );
-	StartAction( pUS->GetWorld(), SKIPPABLE );
-}
-////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CExecReload::TimeLabelReached()
 {
-	CPtr<NRPG::IWeaponItem> pW = pUS->GetUnitRPG()->GetWeaponItem();
-	if ( !IsValid( pW ) || !IsValid( pW->GetInnerClip() ) )
+	// The reload button can target the other hand while the active weapon is full.
+	if ( !IsValid( pWeapon ) || !IsValid( pWeapon->GetInnerClip() ) )
 		return false;
-	CPtr<NRPG::IClipItem> pInnerClip = pW->GetInnerClip();
-	CDynamicCast<NRPG::CWeaponItem> weapon( pW );
+	CPtr<NRPG::IClipItem> pInnerClip = pWeapon->GetInnerClip();
+	CDynamicCast<NRPG::CWeaponItem> weapon( pWeapon );
 	// Retail 0x795583: consume the saved selection before searching for more.
 	while ( pInnerClip->GetIncQuantity() < pInnerClip->GetMaxIncQuantity() )
 	{
@@ -125,7 +101,7 @@ bool CExecReload::TimeLabelReached()
 			found.eSource == NRPG::SFindClipResult::SLOT ? int(found.eSlot) : 0, found.pItem );
 		sClip.sPosition = CTPoint<int>( 0, 0 );
 	}
-	NDb::CSound *pSound = pW->GetDBWeapon()->pSoundReload;
+	NDb::CSound *pSound = pWeapon->GetDBWeapon()->pSoundReload;
 	NDb::SAISound sound = { NDb::GetAISound( 26 ), 0, 1.0f };
 	pUS->GetWorld()->MakeAISound( sound, pUS, pSound );
 	pUS->Update();
@@ -549,13 +525,13 @@ CExecLoadWeapon::CExecLoadWeapon( CUnitServer *_pUS, NRPG::IWeaponItemInfo *_pWe
 {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-int CExecLoadWeapon::GetStartAP() const { return pUS->GetActionAP( NRPG::AC_RELOAD ); }
+int CExecLoadWeapon::GetStartAP() const { return pUS->GetActionAP( NRPG::AC_RELOAD, pWeapon ); }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-int CExecLoadWeapon::GetActionAP( int nAlreadyReservedAP ) const { return pUS->GetActionAP( NRPG::AC_RELOAD ); }
+int CExecLoadWeapon::GetActionAP( int nAlreadyReservedAP ) const { return GetStartAP(); }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void CExecLoadWeapon::Run()
 {
-	pUS->DoAction( NRPG::AC_RELOAD );
+	pUS->DoAction( NRPG::AC_RELOAD, pWeapon );
 	pUS->animator.Reload( pUS->GetPosition() );
 	StartAction( pUS->GetWorld(), SKIPPABLE );
 }
