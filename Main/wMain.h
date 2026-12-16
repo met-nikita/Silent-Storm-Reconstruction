@@ -127,6 +127,7 @@ class CPlayer: public IPlayer, public CPlayerBase<CUnitServer,CCommander>, publi
 public:
 	CPlayer() {}
 	CPlayer( const wstring &_wsName, NRPG::CGlobalGame *_pGlobalGame, NRPG::CGlobalPlayer *_pGlobalPlayer, int _nScenarioPlayerID );
+	void SetGlobalGame( NRPG::CGlobalGame *pGame );
 
 	virtual CCommander* GetCommander() { return TPlayerBase::GetCommander(); }	
 	virtual const wstring& GetPlayerName() const { return wsName; }
@@ -468,6 +469,7 @@ private:
 	bool GetPassageDeployPlace( IPassageObject *pPassage, 
 		CUnitServer *pUS, const vector<NAI::SPathPlace> &lockedPlaces, NAI::SPathPlace *pPathPlace );
 	void InitPlayerCorpseCarrying( CPlayer *pPlayer );
+	void ReconnectCampaign( const vector< CPtr<CPlayer> > &playersList );
 	// retail @0x369b30: pOwner is who receives a freshly created body (enemy corpse -> the shared
 	// dead-units player, ally body -> the carrier's player); the corpse state tail runs on both paths
 	CUnitServer *GetDeployedDeadUnit( const NAI::SPathPlace &aiPos, NRPG::CUnit *pRPGUnit, CPlayer *pOwner );

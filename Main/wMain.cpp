@@ -118,6 +118,11 @@ CPlayer::CPlayer( const wstring &_wsName, NRPG::CGlobalGame *_pGlobalGame, NRPG:
 {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
+void CPlayer::SetGlobalGame( NRPG::CGlobalGame *pGame )
+{
+	pGlobalGame = pGame;
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
 void CPlayer::SetCheat( int nCheat, bool bOn )
 {
 	vector< CPtr<CUnit> > units;
@@ -1927,10 +1932,32 @@ void CWorld::CreateDefault()
 	StartGame();
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-// retail @0x36e100 -- the zone re-entry restore. The zone save (CMission::SaveWorld) carries the
-// full world graph but (a) each building's render parts need a refresh pass and (b) the world's
-// pGlobalGame is a WEAK CPtr with no owner inside the zone-save graph, so it loads dangling --
-// re-bind it to the LIVE session's global game before anything dereferences it.
+// The saver follows CPtr links too. A single player or unit left pointing at
+// a previous visit's campaign pulls its entire roster into the next zone save.
+void CWorld::ReconnectCampaign( const vector< CPtr<CPlayer> > &playersList )
+{
+	if ( !IsValid( pGlobalGame ) )
+		return;
+
+	for ( const auto &pPlayer : playersList )
+		if ( IsValid( pPlayer ) )
+			pPlayer->SetGlobalGame( pGlobalGame );
+
+	// This player is kept separately from the turn order.
+	if ( IsValid( pDeployedDeadUnitsPlayer ) )
+		pDeployedDeadUnitsPlayer->SetGlobalGame( pGlobalGame );
+
+	for ( const auto &pUnit : units )
+	{
+		if ( !IsValid( pUnit ) )
+			continue;
+		NRPG::IUnitMission *pMission = pUnit->GetUnitRPG();
+		if ( IsValid( pMission ) && pMission->GetGlobalGame() != pGlobalGame.GetPtr() )
+			pMission->SetGlobalGame( pGlobalGame );
+	}
+}
+////////////////////////////////////////////////////////////////////////////////////////////////////
+// retail @0x36e100 -- zone re-entry refreshes buildings and binds the live campaign.
 // Save-load resume: runtime-only cache rebuild, NO building-action or turn restart.
 // CreateRestored explicitly selects the zone-entry building update instead.
 // Retail's load path (CICLoad::Exec @0x1f5fd0 / CICLoadFile::Exec @0x1f6830) runs no world restore at
@@ -1964,6 +1991,8 @@ void CWorld::RestoreRuntimeCaches( NRPG::CGlobalGame *_pGlobalGame, bool bZoneRe
 	{
 		vector< CPtr<CPlayer> > playersList;
 		GetPlayersList( &playersList );
+		// Rebind on zone re-entry and when resuming an existing save inside the zone.
+		ReconnectCampaign( playersList );
 		for ( int k = 0; k < playersList.size(); ++k )
 		{
 			CDynamicCast<NAI::CAICommander> pAICmd( IsValid( playersList[k] ) ? playersList[k]->GetCommander() : 0 );

@@ -198,8 +198,7 @@ public:
 	virtual void SetGlobalGame( CGlobalGame *p )
 	{
 		pGlobalGame = p;
-		// This fork supplies the retail constructor's game/unit context when a
-		// fresh server is created. Not serialized and not rebound during load.
+		// Keep the transient medal context in sync when binding the live campaign.
 		CUnitMissionForMedals::pGame = p;
 		pMedalsGainer = pRPGUnit;
 	}
